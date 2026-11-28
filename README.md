@@ -40,8 +40,8 @@ A PHP 8.5+ PSR-18 HTTP client with a strict standards core and batteries include
 ## Requirements
 
 - PHP `>= 8.5`
-- Extension: `curl`
-- Core dependencies: `psr/http-client`, `psr/http-message`, `psr/http-factory`, `nyholm/psr7`, `jooservices/dto ^3.0`
+- Extension: `curl` (`mbstring` is required when Composer selects DTO v4)
+- Core dependencies: `psr/http-client`, `psr/http-message`, `psr/http-factory`, `nyholm/psr7`, `jooservices/dto ^3.0 || ^4.0`
 - Optional: `guzzlehttp/guzzle` (GuzzleTransport), `justinrainbow/json-schema` (schema validation), `psr/log` (logging), `psr/simple-cache` (cache middleware + persistent stores)
 - Docker (recommended — all local tooling runs in `php:8.5-cli-bookworm`)
 

@@ -9,6 +9,10 @@ All notable changes to this package are documented in this file. Format follows 
 
 ## [Unreleased]
 
+### Changed
+
+- Accept `jooservices/dto` v4 alongside v3 for response mapping. The development Docker image includes `mbstring` to test against DTO v4; applications choosing DTO v4 must enable that extension.
+
 ## [4.5.0] - 2026-10-11
 
 ### Security
