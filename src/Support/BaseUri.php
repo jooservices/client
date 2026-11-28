@@ -12,13 +12,14 @@ final class BaseUri
             return '';
         }
 
-        $parts = parse_url($uri);
-        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        $parsed = parse_url($uri);
+        $parts = $parsed === false ? [] : $parsed;
+        $host = $parts['host'] ?? '';
         if ($host === '') {
             return str_ends_with($uri, '/') ? $uri : $uri . '/';
         }
 
-        return $this->prefix(is_array($parts) ? $parts : [], $this->directoryPath(is_array($parts) ? ($parts['path'] ?? '/') : '/'));
+        return $this->prefix($parts, $this->directoryPath($parts['path'] ?? '/'));
     }
 
     private function directoryPath(mixed $path): string
