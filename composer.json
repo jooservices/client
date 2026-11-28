@@ -6,7 +6,7 @@
   "require": {
     "php": ">=8.5",
     "ext-curl": "*",
-    "jooservices/dto": "^3.0",
+    "jooservices/dto": "^3.0 || ^4.0",
     "nyholm/psr7": "^1.8",
     "psr/http-client": "^1.0",
     "psr/http-factory": "^1.1",

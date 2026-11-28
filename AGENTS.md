@@ -2,7 +2,7 @@
 
 This file adds project-only rules.
 
-- PHP `>= 8.5`, PSR-18 `HttpClient` + `jooservices/dto ^3.0` for response mapping
+- PHP `>= 8.5`, PSR-18 `HttpClient` + `jooservices/dto ^3.0 || ^4.0` for response mapping; the Docker toolchain includes `mbstring` for DTO v4
 - First public line: **`v4.0.0`**; current line: **`v4.5.0`** — no backward compatibility with pre-v4
 - All PHP tooling via Docker (`php:8.5-cli-bookworm`)
 - CI on GitHub-hosted `ubuntu-latest` runners via `tools/ci/docker-compose`
