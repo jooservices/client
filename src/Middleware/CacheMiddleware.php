@@ -78,12 +78,40 @@ final class CacheMiddleware implements MiddlewareInterface
         }
 
         /** @var array<string, mixed> $cached */
-        // Entries written before validation metadata was added must be refreshed once.
-        if (($cached['status'] ?? null) === 206 || ($cached['requiresValidation'] ?? true) === true || ! $this->varyMatches($cached, $request)) {
+        if (($cached['status'] ?? null) === 206 || $this->requiresValidation($cached) || ! $this->varyMatches($cached, $request)) {
             return null;
         }
 
         return $this->hydrate($cached);
+    }
+
+    /** @param array<string, mixed> $cached */
+    private function requiresValidation(array $cached): bool
+    {
+        if (array_key_exists('requiresValidation', $cached)) {
+            return $cached['requiresValidation'] !== false;
+        }
+
+        // Older entries lack the flag; inspect their stored response header instead.
+        $headers = $cached['headers'] ?? null;
+        if (! is_array($headers)) {
+            return true;
+        }
+        foreach ($headers as $name => $values) {
+            if (! is_string($name) || strtolower($name) !== 'cache-control') {
+                continue;
+            }
+            if (! is_array($values)) {
+                return true;
+            }
+            foreach ($values as $value) {
+                if (! is_string($value) || $this->hasDirective($value, 'no-cache')) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function principal(RequestInterface $request): string
