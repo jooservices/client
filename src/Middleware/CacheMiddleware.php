@@ -78,7 +78,8 @@ final class CacheMiddleware implements MiddlewareInterface
         }
 
         /** @var array<string, mixed> $cached */
-        if (($cached['status'] ?? null) === 206 || ($cached['requiresValidation'] ?? false) === true || ! $this->varyMatches($cached, $request)) {
+        // Entries written before validation metadata was added must be refreshed once.
+        if (($cached['status'] ?? null) === 206 || ($cached['requiresValidation'] ?? true) === true || ! $this->varyMatches($cached, $request)) {
             return null;
         }
 
@@ -108,20 +109,47 @@ final class CacheMiddleware implements MiddlewareInterface
             && $response->getStatusCode() < 300
             && $response->getStatusCode() !== 206
             && ! $this->hasDirective($cacheControl, 'no-store')
-            && ! str_contains($cacheControl, 'private')
+            && ! $this->hasDirective($cacheControl, 'private')
             && strtolower($response->getHeaderLine('Vary')) !== '*';
     }
 
     private function hasDirective(string $cacheControl, string $directive): bool
     {
-        foreach (explode(',', $cacheControl) as $item) {
-            $name = strtolower(trim(explode('=', $item, 2)[0]));
-            if ($name === $directive) {
-                return true;
+        $start = 0;
+        $quoted = false;
+        $escaped = false;
+        $length = strlen($cacheControl);
+        for ($index = 0; $index < $length; ++$index) {
+            $character = $cacheControl[$index];
+            if ($escaped) {
+                $escaped = false;
+
+                continue;
+            }
+            if ($quoted && $character === '\\') {
+                $escaped = true;
+
+                continue;
+            }
+            if ($character === '"') {
+                $quoted = ! $quoted;
+
+                continue;
+            }
+            if ($character === ',' && ! $quoted) {
+                if ($this->directiveName(substr($cacheControl, $start, $index - $start)) === $directive) {
+                    return true;
+                }
+                $start = $index + 1;
             }
         }
 
-        return false;
+        return $this->directiveName(substr($cacheControl, $start)) === $directive;
+    }
+
+    private function directiveName(string $item): string
+    {
+        return strtolower(trim(explode('=', $item, 2)[0]));
     }
 
     /** @param array<string, mixed> $cached */
