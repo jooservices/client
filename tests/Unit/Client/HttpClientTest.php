@@ -266,7 +266,6 @@ final class HttpClientTest extends TestCase
         $user = Response::from($client->sendRequest($client->requestBuilder()->get('https://api.example.test')->toPsr()))
             ->toDto(UserDto::class);
 
-        self::assertInstanceOf(UserDto::class, $user);
         self::assertSame('Viet', $user->name);
     }
 

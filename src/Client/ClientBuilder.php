@@ -489,6 +489,7 @@ final class ClientBuilder
         return $this->ordered(self::CANONICAL_MIDDLEWARE_ORDER);
     }
 
+    /** Alias for the canonical order; retained for callers that name the production preset explicitly. */
     public function withProductionMiddlewareOrder(): self
     {
         return $this->ordered(self::CANONICAL_MIDDLEWARE_ORDER);
