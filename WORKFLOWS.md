@@ -54,8 +54,10 @@ flowchart TD
     V --> L[Lint matrix x5 — fail-fast]
     L --> S[Security matrix x3 — fail-fast]
     L --> T[Test matrix x4 — fail-fast]
+    V --> D[DTO v3 compatibility test]
     S --> C[Coverage upload]
     T --> C
+    D --> C
 
     L --- L1[Pint · PHPCS · PHPStan · PHPMD · PHP-CS-Fixer]
     S --- S1[Dependencies: Composer audit + OSV Scanner + Dependency Review]
@@ -71,6 +73,8 @@ flowchart TD
 
 Every job checks out the source, builds the PHP image, restores or installs
 Composer dependencies (cache keyed on `composer.lock`), then runs its tool.
+The DTO v3 compatibility job temporarily selects DTO v3 in its own checkout and
+runs all test suites; the regular test matrix uses the locked DTO v4.
 The security matrix legs share the job definition and select their tool via
 the matrix name; `fail-fast` cancels pending legs once one leg fails.
 

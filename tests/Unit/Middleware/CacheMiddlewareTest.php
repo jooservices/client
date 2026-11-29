@@ -19,6 +19,59 @@ use Psr\Http\Message\StreamInterface;
 final class CacheMiddlewareTest extends TestCase
 {
     #[Test]
+    public function testResponseNoCacheRequiresAnotherOriginRequest(): void
+    {
+        $factory = new Psr17Factory();
+        $middleware = new CacheMiddleware($factory, $factory, new CacheConfig(60), new ArrayCache());
+        $request = $factory->createRequest('GET', 'https://api.example.test/document');
+        $origin = (new FakeTransport())
+            ->push(new Response(200, ['Cache-Control' => 'public, no-cache'], 'first'))
+            ->push(new Response(200, [], 'second'));
+
+        self::assertSame('first', (string) $middleware->process($request, new RequestOptions(), $origin)->getBody());
+        self::assertSame('second', (string) $middleware->process($request, new RequestOptions(), $origin)->getBody());
+        self::assertCount(2, $origin->recorded());
+    }
+
+    #[Test]
+    public function testRequestNoCacheRefreshesAnExistingResponse(): void
+    {
+        $factory = new Psr17Factory();
+        $middleware = new CacheMiddleware($factory, $factory, new CacheConfig(60), new ArrayCache());
+        $request = $factory->createRequest('GET', 'https://api.example.test/document');
+        $origin = (new FakeTransport())
+            ->push(new Response(200, [], 'first'))
+            ->push(new Response(200, [], 'second'));
+
+        $middleware->process($request, new RequestOptions(), $origin);
+        $refreshed = $middleware->process($request->withHeader('Cache-Control', 'no-cache'), new RequestOptions(), $origin);
+        $cached = $middleware->process($request, new RequestOptions(), $origin);
+
+        self::assertSame('second', (string) $refreshed->getBody());
+        self::assertSame('second', (string) $cached->getBody());
+        self::assertCount(2, $origin->recorded());
+    }
+
+    #[Test]
+    public function testRequestNoStoreDoesNotReadOrReplaceAnExistingResponse(): void
+    {
+        $factory = new Psr17Factory();
+        $middleware = new CacheMiddleware($factory, $factory, new CacheConfig(60), new ArrayCache());
+        $request = $factory->createRequest('GET', 'https://api.example.test/document');
+        $origin = (new FakeTransport())
+            ->push(new Response(200, [], 'cached'))
+            ->push(new Response(200, [], 'private'));
+
+        $middleware->process($request, new RequestOptions(), $origin);
+        $private = $middleware->process($request->withHeader('Cache-Control', 'no-store'), new RequestOptions(), $origin);
+        $cached = $middleware->process($request, new RequestOptions(), $origin);
+
+        self::assertSame('private', (string) $private->getBody());
+        self::assertSame('cached', (string) $cached->getBody());
+        self::assertCount(2, $origin->recorded());
+    }
+
+    #[Test]
     public function testRangeRequestBypassesCachedResponseAndDoesNotReplaceIt(): void
     {
         $factory = new Psr17Factory();

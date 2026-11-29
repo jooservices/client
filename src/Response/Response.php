@@ -125,7 +125,11 @@ final class Response
         return $this->object = $decoded;
     }
 
-    /** @param class-string $dtoClass */
+    /**
+     * @template T of Dto
+     * @param class-string<T> $dtoClass
+     * @return T
+     */
     public function toDto(string $dtoClass): Dto
     {
         /** @var array<string, mixed> $payload */
@@ -135,8 +139,9 @@ final class Response
     }
 
     /**
-     * @param class-string $dtoClass
-     * @return list<Dto>
+     * @template T of Dto
+     * @param class-string<T> $dtoClass
+     * @return list<T>
      */
     public function collect(string $dtoClass): array
     {
@@ -167,21 +172,30 @@ final class Response
     }
 
     /**
-     * @param class-string $dtoClass
+     * @template T of Dto
+     * @param class-string<T> $dtoClass
      * @param array<mixed> $data
+     * @return T
      */
     private function hydrate(string $dtoClass, array $data): Dto
     {
-        if (! is_a($dtoClass, Dto::class, true)) {
+        if (! self::isDtoClass($dtoClass)) {
             throw new JsonDecodingException('toDto() requires a JOOservices DTO class.');
         }
 
-        /** @var class-string<Dto> $dtoClass */
         /** @var array<string, mixed> $payload */
         $payload = $data;
         $factory = [$dtoClass, 'from'];
 
-        return $factory($payload);
+        /** @var T $dto */
+        $dto = $factory($payload);
+
+        return $dto;
+    }
+
+    private static function isDtoClass(string $class): bool
+    {
+        return is_a($class, Dto::class, true);
     }
 
     private function withoutBom(string $body): string

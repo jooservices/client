@@ -9,9 +9,16 @@ All notable changes to this package are documented in this file. Format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- Honor `Cache-Control: no-cache` and `no-store` when the optional cache middleware handles requests and responses.
+
 ### Changed
 
 - Accept `jooservices/dto` v4 alongside v3 for response mapping. The development Docker image includes `mbstring` to test against DTO v4; applications choosing DTO v4 must enable that extension.
+- Update the development dependency lock to DTO v4, Guzzle v8, and PHPMD v3; improve the inferred return types of DTO response mapping.
+- Test the supported DTO v3 line in a dedicated pull-request CI job while the regular test matrix uses DTO v4.
+- Clarify the middleware order aliases and the synchronous request coalescing extension point.
 
 ## [4.5.0] - 2026-10-11
 

@@ -42,17 +42,16 @@ final class CacheMiddleware implements MiddlewareInterface
             return $handler->handle($request, $options);
         }
 
-        if ($request->hasHeader('Range') || $request->hasHeader('If-Range')) {
+        if ($this->shouldBypass($request)) {
             return $handler->handle($request, $options);
         }
 
         $key = 'http:' . hash('sha256', (string) $request->getUri() . "\n" . $this->principal($request));
-        $cached = $this->get($key);
-        if (is_array($cached)) {
-            /** @var array<string, mixed> $cached */
-            if (($cached['status'] ?? null) !== 206 && $this->varyMatches($cached, $request)) {
-                return $this->hydrate($cached);
-            }
+        $cached = $this->hasDirective($request->getHeaderLine('Cache-Control'), 'no-cache')
+            ? null
+            : $this->cachedResponse($key, $request);
+        if ($cached !== null) {
+            return $cached;
         }
 
         $response = $handler->handle($request, $options);
@@ -62,6 +61,28 @@ final class CacheMiddleware implements MiddlewareInterface
         }
 
         return $response;
+    }
+
+    private function shouldBypass(RequestInterface $request): bool
+    {
+        return $request->hasHeader('Range')
+            || $request->hasHeader('If-Range')
+            || $this->hasDirective($request->getHeaderLine('Cache-Control'), 'no-store');
+    }
+
+    private function cachedResponse(string $key, RequestInterface $request): ?ResponseInterface
+    {
+        $cached = $this->get($key);
+        if (! is_array($cached)) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $cached */
+        if (($cached['status'] ?? null) === 206 || ($cached['requiresValidation'] ?? false) === true || ! $this->varyMatches($cached, $request)) {
+            return null;
+        }
+
+        return $this->hydrate($cached);
     }
 
     private function principal(RequestInterface $request): string
@@ -86,9 +107,21 @@ final class CacheMiddleware implements MiddlewareInterface
         return $response->getStatusCode() >= 200
             && $response->getStatusCode() < 300
             && $response->getStatusCode() !== 206
-            && ! str_contains($cacheControl, 'no-store')
+            && ! $this->hasDirective($cacheControl, 'no-store')
             && ! str_contains($cacheControl, 'private')
             && strtolower($response->getHeaderLine('Vary')) !== '*';
+    }
+
+    private function hasDirective(string $cacheControl, string $directive): bool
+    {
+        foreach (explode(',', $cacheControl) as $item) {
+            $name = strtolower(trim(explode('=', $item, 2)[0]));
+            if ($name === $directive) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string, mixed> $cached */
@@ -156,6 +189,7 @@ final class CacheMiddleware implements MiddlewareInterface
             'headers' => $headers,
             'body' => $body,
             'varyValues' => $varyValues,
+            'requiresValidation' => $this->hasDirective($cacheControl, 'no-cache'),
         ], $this->effectiveTtl($response, $cacheControl));
 
         return $response;

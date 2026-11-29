@@ -212,9 +212,29 @@ jobs:
           path: build/coverage/clover-${{ matrix.suite }}.xml
           if-no-files-found: error
 
+  dto-v3-compatibility:
+    name: DTO v3 compatibility
+    needs: [validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build PHP image
+        run: tools/ci/docker-compose build php
+
+      - name: Install dependencies with DTO v3
+        run: tools/ci/docker-compose run --rm php composer require 'jooservices/dto:^3.0' --with-all-dependencies --no-interaction --prefer-dist --no-scripts
+
+      - name: Run test suites with DTO v3
+        run: tools/ci/docker-compose run --rm php composer test
+
   coverage:
     name: Coverage upload
-    needs: [test, security]
+    needs: [test, dto-v3-compatibility, security]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
