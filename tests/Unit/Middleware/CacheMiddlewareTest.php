@@ -55,6 +55,27 @@ final class CacheMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function testLegacyFreshEntryWithoutValidationMetadataIsReused(): void
+    {
+        $factory = new Psr17Factory();
+        $cache = new ArrayCache();
+        $request = $factory->createRequest('GET', 'https://api.example.test/document');
+        $cache->set($this->cacheKey($request), [
+            'status' => 200,
+            'headers' => ['Cache-Control' => ['public, max-age=60']],
+            'body' => 'legacy',
+            'varyValues' => [],
+        ], 60);
+        $middleware = new CacheMiddleware($factory, $factory, new CacheConfig(60), $cache);
+        $origin = (new FakeTransport())->push(new Response(200, [], 'origin'));
+
+        $response = $middleware->process($request, new RequestOptions(), $origin);
+
+        self::assertSame('legacy', (string) $response->getBody());
+        self::assertCount(0, $origin->recorded());
+    }
+
+    #[Test]
     public function testQuotedCommaDoesNotCreateANoCacheDirective(): void
     {
         foreach (['example="a,no-cache,b", max-age=60', 'example="a\\",no-cache,b", max-age=60'] as $cacheControl) {
