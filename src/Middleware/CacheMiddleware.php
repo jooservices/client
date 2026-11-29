@@ -42,17 +42,16 @@ final class CacheMiddleware implements MiddlewareInterface
             return $handler->handle($request, $options);
         }
 
-        if ($request->hasHeader('Range') || $request->hasHeader('If-Range')) {
+        if ($this->shouldBypass($request)) {
             return $handler->handle($request, $options);
         }
 
         $key = 'http:' . hash('sha256', (string) $request->getUri() . "\n" . $this->principal($request));
-        $cached = $this->get($key);
-        if (is_array($cached)) {
-            /** @var array<string, mixed> $cached */
-            if (($cached['status'] ?? null) !== 206 && $this->varyMatches($cached, $request)) {
-                return $this->hydrate($cached);
-            }
+        $cached = $this->hasDirective($request->getHeaderLine('Cache-Control'), 'no-cache')
+            ? null
+            : $this->cachedResponse($key, $request);
+        if ($cached !== null) {
+            return $cached;
         }
 
         $response = $handler->handle($request, $options);
@@ -62,6 +61,57 @@ final class CacheMiddleware implements MiddlewareInterface
         }
 
         return $response;
+    }
+
+    private function shouldBypass(RequestInterface $request): bool
+    {
+        return $request->hasHeader('Range')
+            || $request->hasHeader('If-Range')
+            || $this->hasDirective($request->getHeaderLine('Cache-Control'), 'no-store');
+    }
+
+    private function cachedResponse(string $key, RequestInterface $request): ?ResponseInterface
+    {
+        $cached = $this->get($key);
+        if (! is_array($cached)) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $cached */
+        if (($cached['status'] ?? null) === 206 || $this->requiresValidation($cached) || ! $this->varyMatches($cached, $request)) {
+            return null;
+        }
+
+        return $this->hydrate($cached);
+    }
+
+    /** @param array<string, mixed> $cached */
+    private function requiresValidation(array $cached): bool
+    {
+        if (array_key_exists('requiresValidation', $cached)) {
+            return $cached['requiresValidation'] !== false;
+        }
+
+        // Older entries lack the flag; inspect their stored response header instead.
+        $headers = $cached['headers'] ?? null;
+        if (! is_array($headers)) {
+            return true;
+        }
+        foreach ($headers as $name => $values) {
+            if (! is_string($name) || strtolower($name) !== 'cache-control') {
+                continue;
+            }
+            if (! is_array($values)) {
+                return true;
+            }
+            foreach ($values as $value) {
+                if (! is_string($value) || $this->hasDirective($value, 'no-cache')) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function principal(RequestInterface $request): string
@@ -86,9 +136,48 @@ final class CacheMiddleware implements MiddlewareInterface
         return $response->getStatusCode() >= 200
             && $response->getStatusCode() < 300
             && $response->getStatusCode() !== 206
-            && ! str_contains($cacheControl, 'no-store')
-            && ! str_contains($cacheControl, 'private')
+            && ! $this->hasDirective($cacheControl, 'no-store')
+            && ! $this->hasDirective($cacheControl, 'private')
             && strtolower($response->getHeaderLine('Vary')) !== '*';
+    }
+
+    private function hasDirective(string $cacheControl, string $directive): bool
+    {
+        $start = 0;
+        $quoted = false;
+        $escaped = false;
+        $length = strlen($cacheControl);
+        for ($index = 0; $index < $length; ++$index) {
+            $character = $cacheControl[$index];
+            if ($escaped) {
+                $escaped = false;
+
+                continue;
+            }
+            if ($quoted && $character === '\\') {
+                $escaped = true;
+
+                continue;
+            }
+            if ($character === '"') {
+                $quoted = ! $quoted;
+
+                continue;
+            }
+            if ($character === ',' && ! $quoted) {
+                if ($this->directiveName(substr($cacheControl, $start, $index - $start)) === $directive) {
+                    return true;
+                }
+                $start = $index + 1;
+            }
+        }
+
+        return $this->directiveName(substr($cacheControl, $start)) === $directive;
+    }
+
+    private function directiveName(string $item): string
+    {
+        return strtolower(trim(explode('=', $item, 2)[0]));
     }
 
     /** @param array<string, mixed> $cached */
@@ -156,6 +245,7 @@ final class CacheMiddleware implements MiddlewareInterface
             'headers' => $headers,
             'body' => $body,
             'varyValues' => $varyValues,
+            'requiresValidation' => $this->hasDirective($cacheControl, 'no-cache'),
         ], $this->effectiveTtl($response, $cacheControl));
 
         return $response;

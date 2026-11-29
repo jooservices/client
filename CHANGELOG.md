@@ -9,6 +9,20 @@ All notable changes to this package are documented in this file. Format follows 
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-11-29
+
+### Fixed
+
+- Honor `Cache-Control: no-cache` and `no-store` when the optional cache middleware handles requests and responses.
+
+### Changed
+
+- Accept `jooservices/dto` v4 alongside v3 for response mapping. The development Docker image includes `mbstring` to test against DTO v4; applications choosing DTO v4 must enable that extension.
+- Update the development dependency lock to DTO v4, Guzzle v8, and PHPMD v3; improve the inferred return types of DTO response mapping.
+- Test the supported DTO v3 line in a dedicated pull-request CI job while the regular test matrix uses DTO v4.
+- Clarify the middleware order aliases and the synchronous request coalescing extension point.
+- Refresh the PHP 8.5 dependency lock and simplify base URI parsing without changing its behavior.
+
 ## [4.5.0] - 2026-10-11
 
 ### Security
@@ -86,7 +100,8 @@ All notable changes to this package are documented in this file. Format follows 
 - Added cross-origin redirect credential protection and public-to-private redirect policy.
 - Added streaming cURL bodies, PSR-16 resilience adapters, optional JSON Schema validation, WAN-IP middleware, reusable fakes, Docker quality gates, CI/release workflows and benchmark support.
 
-[Unreleased]: https://github.com/jooservices/client/compare/v4.5.0...HEAD
+[Unreleased]: https://github.com/jooservices/client/compare/v4.6.0...HEAD
+[4.6.0]: https://github.com/jooservices/client/compare/v4.5.0...v4.6.0
 [4.5.0]: https://github.com/jooservices/client/compare/v4.4.1...v4.5.0
 [4.4.1]: https://github.com/jooservices/client/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/jooservices/client/compare/v4.3.0...v4.4.0

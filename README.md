@@ -37,18 +37,20 @@ A PHP 8.5+ PSR-18 HTTP client with a strict standards core and batteries include
 - Transports: `CurlTransport` (default), `PsrTransport`, `GuzzleTransport` (optional), `FailoverTransport`.
 - Deterministic testing: fake registry, scripted `TestResponseSequence`s, recorded-request assertions, `InteractsWithHttpClient` trait.
 
+`withStandardMiddlewareOrder()` and `withProductionMiddlewareOrder()` currently select the same canonical order. `withRequestCoalescing()` reserves a middleware position for a custom implementation; it does not combine requests by itself because this client sends requests synchronously.
+
 ## Requirements
 
 - PHP `>= 8.5`
-- Extension: `curl`
-- Core dependencies: `psr/http-client`, `psr/http-message`, `psr/http-factory`, `nyholm/psr7`, `jooservices/dto ^3.0`
+- Extension: `curl` (`mbstring` is required when Composer selects DTO v4)
+- Core dependencies: `psr/http-client`, `psr/http-message`, `psr/http-factory`, `nyholm/psr7`, `jooservices/dto ^3.0 || ^4.0`
 - Optional: `guzzlehttp/guzzle` (GuzzleTransport), `justinrainbow/json-schema` (schema validation), `psr/log` (logging), `psr/simple-cache` (cache middleware + persistent stores)
 - Docker (recommended — all local tooling runs in `php:8.5-cli-bookworm`)
 
 ## Installation
 
 ```bash
-composer require jooservices/client:^4.5
+composer require jooservices/client:^4.6
 ```
 
 ## Quick start
@@ -141,6 +143,7 @@ $client = ClientBuilder::create()
 | `Response` | Optional convenience over PSR-7; always returns the raw response via `toPsrResponse()` |
 
 - Builder options are defaults, never overrides: explicit `send()` / `RequestBuilder` options win per request.
+- With `withCache()`, a response carrying `Cache-Control: no-cache` is stored but re-fetched before reuse. A request carrying `no-cache` refreshes its cached entry; `no-store` bypasses the cache without storing its response.
 
 ## Documentation
 
