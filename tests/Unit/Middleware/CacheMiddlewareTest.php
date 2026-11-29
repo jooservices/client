@@ -34,6 +34,46 @@ final class CacheMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function testLegacyEntryWithoutValidationMetadataIsRefreshed(): void
+    {
+        $factory = new Psr17Factory();
+        $cache = new ArrayCache();
+        $request = $factory->createRequest('GET', 'https://api.example.test/document');
+        $cache->set($this->cacheKey($request), [
+            'status' => 200,
+            'headers' => ['Cache-Control' => ['public, no-cache']],
+            'body' => 'legacy',
+            'varyValues' => [],
+        ], 60);
+        $middleware = new CacheMiddleware($factory, $factory, new CacheConfig(60), $cache);
+        $origin = (new FakeTransport())->push(new Response(200, [], 'fresh'));
+
+        $response = $middleware->process($request, new RequestOptions(), $origin);
+
+        self::assertSame('fresh', (string) $response->getBody());
+        self::assertCount(1, $origin->recorded());
+    }
+
+    #[Test]
+    public function testQuotedCommaDoesNotCreateANoCacheDirective(): void
+    {
+        foreach (['example="a,no-cache,b", max-age=60', 'example="a\\",no-cache,b", max-age=60'] as $cacheControl) {
+            $factory = new Psr17Factory();
+            $middleware = new CacheMiddleware($factory, $factory, new CacheConfig(60), new ArrayCache());
+            $request = $factory->createRequest('GET', 'https://api.example.test/document');
+            $origin = (new FakeTransport())
+                ->push(new Response(200, ['Cache-Control' => $cacheControl], 'cached'))
+                ->push(new Response(200, [], 'origin'));
+
+            $middleware->process($request, new RequestOptions(), $origin);
+            $response = $middleware->process($request, new RequestOptions(), $origin);
+
+            self::assertSame('cached', (string) $response->getBody());
+            self::assertCount(1, $origin->recorded());
+        }
+    }
+
+    #[Test]
     public function testRequestNoCacheRefreshesAnExistingResponse(): void
     {
         $factory = new Psr17Factory();
