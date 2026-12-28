@@ -9,6 +9,10 @@ All notable changes to this package are documented in this file. Format follows 
 
 ## [Unreleased]
 
+### Security
+
+- Update the development lockfile to clear 3 Composer security advisories in `guzzlehttp/guzzle`. Package constraints are unchanged.
+
 ## [4.6.0] - 2026-11-29
 
 ### Fixed
